@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Energy Consumption Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .time-selector { text-align: center; margin-bottom: 20px; }
+        .time-selector select { padding: 8px 15px; border-radius: 5px; border: 1px solid #ddd; }
+        .loads-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .load-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .load-header { display: flex; justify-content: between; align-items: center; margin-bottom: 15px; }
+        .load-name { font-size: 18px; font-weight: bold; color: #333; }
+        .status { padding: 4px 8px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+        .status.active { background: #4CAF50; color: white; }
+        .status.inactive { background: #f44336; color: white; }
+        .energy-info { margin: 10px 0; }
+        .energy-value { font-size: 24px; font-weight: bold; color: #2196F3; }
+        .energy-unit { font-size: 14px; color: #666; }
+        .working-time { color: #666; margin-top: 5px; }
+        .refresh-btn { background: #4CAF50; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin: 20px auto; display: block; }
+        .refresh-btn:hover { background: #45a049; }
+        .total-summary { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; text-align: center; }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
+        .summary-item { text-align: center; }
+        .summary-value { font-size: 28px; font-weight: bold; color: #2196F3; }
+        .summary-label { color: #666; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Smart Grid Energy Consumption Dashboard</h1>
+            <p>Real-time energy monitoring for 4 loads</p>
+        </div>
+
+        <div class="time-selector">
+            <label for="timeRange">Time Range: </label>
+            <select id="timeRange" onchange="updateData()">
+                <option value="1h">Last 1 Hour</option>
+                <option value="6h">Last 6 Hours</option>
+                <option value="24h" selected>Last 24 Hours</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+            </select>
+        </div>
+
+        <div class="total-summary">
+            <h3>Total Energy Consumption Summary</h3>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="summary-value" id="totalEnergy">0</div>
+                    <div class="summary-label">Total Energy (Wh)</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value" id="totalWorkingTime">0</div>
+                    <div class="summary-label">Total Working Time (h)</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value" id="activeLoads">0</div>
+                    <div class="summary-label">Active Loads</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value" id="avgPower">0</div>
+                    <div class="summary-label">Avg Power (W)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="loads-grid" id="loadsGrid">
+            <!-- Load cards will be populated here -->
+        </div>
+
+        <button class="refresh-btn" onclick="updateData()">Refresh Data</button>
+    </div>
+
+    <script>
+        async function updateData() {
+            const timeRange = document.getElementById('timeRange').value;
+            
+            try {
+                const response = await fetch(`/api/energy-consumption?timeRange=${timeRange}`);
+                const data = await response.json();
+                
+                displayLoads(data);
+                updateSummary(data);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+            }
+        }
+
+        function displayLoads(loads) {
+            const grid = document.getElementById('loadsGrid');
+            grid.innerHTML = '';
+            
+            loads.forEach(load => {
+                const card = document.createElement('div');
+                card.className = 'load-card';
+                card.innerHTML = `
+                    <div class="load-header">
+                        <div class="load-name">${load.loadName}</div>
+                        <div class="status ${load.status.toLowerCase()}">${load.status}</div>
+                    </div>
+                    <div class="energy-info">
+                        <div class="energy-value">${load.energyConsumed} <span class="energy-unit">Wh</span></div>
+                        <div class="working-time">Working Time: ${load.workingTimeHours} hours</div>
+                        <div class="working-time">Average Power: ${load.averagePower} W</div>
+                        <div class="working-time">Device: ${load.device}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateSummary(loads) {
+            const totalEnergy = loads.reduce((sum, load) => sum + parseFloat(load.energyConsumed), 0);
+            const totalWorkingTime = loads.reduce((sum, load) => sum + parseFloat(load.workingTimeHours), 0);
+            const activeLoads = loads.filter(load => load.status === 'Active').length;
+            const avgPower = totalWorkingTime > 0 ? (totalEnergy / totalWorkingTime) : 0;
+
+            document.getElementById('totalEnergy').textContent = totalEnergy.toFixed(2);
+            document.getElementById('totalWorkingTime').textContent = totalWorkingTime.toFixed(2);
+            document.getElementById('activeLoads').textContent = activeLoads;
+            document.getElementById('avgPower').textContent = avgPower.toFixed(2);
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(updateData, 30000);
+        
+        // Initial load
+        updateData();
+    </script>
+</body>
+</html>

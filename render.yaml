@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: power-monitor
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build && npm install --prefix server
+    startCommand: node server/server.js
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: NODE_ENV
+        value: production

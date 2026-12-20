@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Database Viewer</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>MongoDB Database Viewer</h1>
+    
+    <button onclick="loadData()">Refresh Data</button>
+    
+    <div class="section">
+        <h2>Database Summary</h2>
+        <div id="summary"></div>
+    </div>
+    
+    <div class="section">
+        <h2>Users Collection</h2>
+        <pre id="users"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>Power Data Collection (Latest 10)</h2>
+        <pre id="powerData"></pre>
+    </div>
+
+    <script>
+        async function loadData() {
+            try {
+                const response = await fetch('/api/db/view');
+                const data = await response.json();
+                
+                document.getElementById('summary').innerHTML = `
+                    <p>Total Users: ${data.totalUsers}</p>
+                    <p>Total Power Records: ${data.totalPowerRecords}</p>
+                `;
+                
+                document.getElementById('users').textContent = JSON.stringify(data.users, null, 2);
+                document.getElementById('powerData').textContent = JSON.stringify(data.powerData.slice(0, 10), null, 2);
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Error loading data. Make sure the server is running.');
+            }
+        }
+        
+        // Load data on page load
+        loadData();
+    </script>
+</body>
+</html>

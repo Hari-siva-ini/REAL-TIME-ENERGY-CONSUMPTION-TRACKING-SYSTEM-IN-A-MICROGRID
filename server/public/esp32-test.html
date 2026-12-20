@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Power Monitor Test</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .connected { background-color: #d4edda; color: #155724; }
+        .disconnected { background-color: #f8d7da; color: #721c24; }
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .metric {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .metric h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        .metric .value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .metric .unit {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+        .timestamp {
+            color: #6c757d;
+            margin-right: 10px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin-top: 20px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔌 ESP32 Power Monitor Test Interface</h1>
+    
+    <div class="container">
+        <div id="status" class="status disconnected">
+            ❌ Disconnected from server
+        </div>
+        
+        <div class="metrics">
+            <div class="metric">
+                <h3>Voltage</h3>
+                <div class="value" id="voltage">0.0</div>
+                <div class="unit">Volts</div>
+            </div>
+            <div class="metric">
+                <h3>Current</h3>
+                <div class="value" id="current">0.000</div>
+                <div class="unit">Amps</div>
+            </div>
+            <div class="metric">
+                <h3>Power</h3>
+                <div class="value" id="power">0.0</div>
+                <div class="unit">Watts</div>
+            </div>
+            <div class="metric">
+                <h3>Energy</h3>
+                <div class="value" id="energy">0.0</div>
+                <div class="unit">Wh</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h3>📊 Real-time Data Log</h3>
+        <div id="log" class="log"></div>
+        <div class="test-section">
+            <button onclick="clearLog()">Clear Log</button>
+            <button onclick="testConnection()">Test Connection</button>
+            <button onclick="fetchLatestData()">Fetch Latest Data</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <h3>🔧 ESP32 Connection Info</h3>
+        <p><strong>Server URL:</strong> http://192.168.56.1:5000/api/readings</p>
+        <p><strong>Expected JSON format:</strong></p>
+        <pre>{
+  "device": "home",
+  "voltage": 230.5,
+  "current": 0.125,
+  "power": 28.8,
+  "energy_wh": 15.2
+}</pre>
+        <p><strong>WiFi Status Codes:</strong> 3 = Connected, 6 = Disconnected</p>
+    </div>
+
+    <script>
+        const socket = io();
+        let logCount = 0;
+        const maxLogEntries = 100;
+
+        // Socket connection events
+        socket.on('connect', () => {
+            updateStatus(true);
+            addLog('✅ Connected to server', 'success');
+        });
+
+        socket.on('disconnect', () => {
+            updateStatus(false);
+            addLog('❌ Disconnected from server', 'error');
+        });
+
+        // ESP32 data updates
+        socket.on('powerDataUpdate', (data) => {
+            updateMetrics(data);
+            addLog(`📊 ESP32 Data: V=${data.voltage}V, I=${data.current}A, P=${data.power}W, E=${data.energy_wh}Wh`, 'data');
+        });
+
+        function updateStatus(connected) {
+            const statusEl = document.getElementById('status');
+            if (connected) {
+                statusEl.className = 'status connected';
+                statusEl.textContent = '✅ Connected to server';
+            } else {
+                statusEl.className = 'status disconnected';
+                statusEl.textContent = '❌ Disconnected from server';
+            }
+        }
+
+        function updateMetrics(data) {
+            document.getElementById('voltage').textContent = (data.voltage || 0).toFixed(1);
+            document.getElementById('current').textContent = (data.current || 0).toFixed(3);
+            document.getElementById('power').textContent = (data.power || 0).toFixed(1);
+            document.getElementById('energy').textContent = (data.energy_wh || 0).toFixed(2);
+        }
+
+        function addLog(message, type = 'info') {
+            const logEl = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="timestamp">[${timestamp}]</span>${message}`;
+            
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+            
+            // Limit log entries
+            logCount++;
+            if (logCount > maxLogEntries) {
+                logEl.removeChild(logEl.firstChild);
+                logCount--;
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+            logCount = 0;
+            addLog('🧹 Log cleared');
+        }
+
+        function testConnection() {
+            addLog('🔍 Testing server connection...');
+            fetch('/api/readings')
+                .then(response => response.json())
+                .then(data => {
+                    addLog(`✅ Server responded with ${data.length} readings`, 'success');
+                    if (data.length > 0) {
+                        updateMetrics(data[0]);
+                    }
+                })
+                .catch(error => {
+                    addLog(`❌ Server test failed: ${error.message}`, 'error');
+                });
+        }
+
+        function fetchLatestData() {
+            addLog('📥 Fetching latest data...');
+            fetch('/api/readings?limit=1')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        updateMetrics(data[0]);
+                        addLog('✅ Latest data updated', 'success');
+                    } else {
+                        addLog('⚠️ No data available', 'warning');
+                    }
+                })
+                .catch(error => {
+                    addLog(`❌ Fetch failed: ${error.message}`, 'error');
+                });
+        }
+
+        // Initialize
+        addLog('🚀 ESP32 Monitor initialized');
+        testConnection();
+    </script>
+</body>
+</html>
