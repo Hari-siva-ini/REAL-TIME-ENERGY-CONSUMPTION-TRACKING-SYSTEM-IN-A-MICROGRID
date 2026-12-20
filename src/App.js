@@ -6,11 +6,11 @@ import LoadManagement from './components/LoadManagement';
 import ElectricBill from './components/ElectricBill';
 import Dashboard from './components/Dashboard';
 import UserManagement from './components/UserManagement';
-import ESP32Monitor from './components/ESP32Monitor';
 import ESP32Graph from './components/ESP32Graph';
 import './App.css';
 
-const socket = io(process.env.REACT_APP_SERVER_URL || 'http://localhost:5000', {
+const SOCKET_URL = process.env.REACT_APP_SERVER_URL || process.env.REACT_APP_API_URL || window.location.origin;
+const socket = io(SOCKET_URL, {
   transports: ['websocket', 'polling'],
   timeout: 20000,
   forceNew: true
